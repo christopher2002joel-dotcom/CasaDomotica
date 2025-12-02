@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoreo de Casa Domótica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Roboto', sans-serif; }
+        /* Animación suave para las tarjetas */
+        .sensor-card {
+            transition: all 0.3s ease;
+        }
+        .sensor-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        /* Animación de parpadeo para el punto de estado */
+        .ping-dot {
+            animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        @keyframes ping {
+            75%, 100% { transform: scale(2); opacity: 0; }
+        }
+
+        /* Estilo para la barra de progreso de la temperatura promedio (indicador gráfico) */
+        .progress-bar-container {
+            height: 8px;
+            border-radius: 9999px;
+            background-color: #e5e7eb; /* gray-200 */
+        }
+        .progress-bar {
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-out;
+            background-color: #10b981; /* emerald-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+    <header class="bg-purple-800 text-white shadow-lg border-b-4 border-emerald-400">
+        <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white p-2 rounded-full">
+                    <i data-lucide="home-gear" class="w-8 h-8 text-purple-800"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">Monitoreo de Casa Domótica</h1>
+                    <p class="text-xs text-purple-200 font-semibold tracking-widest">SISTEMA INTELIGENTE DE TEMPERATURA</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 bg-purple-950/50 px-4 py-2 rounded-lg border border-purple-400/30">
+                <div class="relative flex h-3 w-3">
+                    <span id="pingDot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75 hidden"></span>
+                    <span id="staticDot" class="relative inline-flex rounded-full h-3 w-3 bg-yellow-500"></span>
+                </div>
+                <span id="statusText" class="text-sm font-mono text-yellow-200">Desconectado</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="bg-white border-b border-gray-200 shadow-sm">
+        <div class="container mx-auto px-4 py-2 flex flex-wrap justify-between items-center text-sm text-gray-600">
+            <div class="flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+                <span class="font-medium">Desarrolladores: <span class="text-purple-800 font-bold">Christopher Nacimba, Willian Pallo</span></span>
+            </div>
+            <div class="flex gap-4 font-mono text-gray-500">
+                <span id="dateDisplay">--/--/----</span>
+                <span id="timeDisplay" class="text-emerald-700 font-bold">--:--:--</span>
+            </div>
+        </div>
+    </div>
+
+    <main class="flex-grow container mx-auto px-4 py-8">
+        
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8 border-l-4 border-purple-500">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <i data-lucide="sun" class="w-8 h-8 text-yellow-500"></i>
+                    <div>
+                        <p class="text-lg font-semibold text-gray-700">Temperatura Promedio del Hogar</p>
+                        <div class="flex items-end">
+                            <span id="avgTempDisplay" class="text-5xl font-extrabold text-purple-800">--</span>
+                            <span class="text-2xl font-light text-purple-600 ml-2">°C</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="w-1/3 min-w-[200px]">
+                    <p class="text-xs text-gray-500 mb-1">Indicador: Normal (20°C) a Alto (30°C)</p>
+                    <div class="progress-bar-container">
+                        <div id="avgProgressBar" class="progress-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mb-8">
+            <h2 class="text-3xl font-bold text-gray-800">Monitoreo de Zonas</h2>
+            <p class="text-gray-500 mt-1">Bus de Datos OneWire - Sensores DS18B20</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+            <div class="sensor-card bg-white rounded-xl overflow-hidden shadow border border-emerald-200">
+                <div class="bg-emerald-600 p-3 flex justify-between items-center">
+                    <h3 class="text-white font-bold">PATIO</h3>
+                    <i data-lucide="thermometer" class="text-emerald-200 w-5 h-5"></i>
+                </div>
+                <div class="p-6 text-center">
+                    <div class="text-5xl font-bold text-gray-800" id="val1">--</div>
+                    <div class="text-gray-400 mt-2 text-sm">Grados Celsius (°C)</div>
+                </div>
+            </div>
+
+            <div class="sensor-card bg-white rounded-xl overflow-hidden shadow border border-purple-200">
+                <div class="bg-purple-600 p-3 flex justify-between items-center">
+                    <h3 class="text-white font-bold">SALA</h3>
+                    <i data-lucide="thermometer" class="text-purple-200 w-5 h-5"></i>
+                </div>
+                <div class="p-6 text-center">
+                    <div class="text-5xl font-bold text-gray-800" id="val2">--</div>
+                    <div class="text-gray-400 mt-2 text-sm">Grados Celsius (°C)</div>
+                </div>
+            </div>
+
+            <div class="sensor-card bg-white rounded-xl overflow-hidden shadow border border-yellow-200">
+                <div class="bg-yellow-600 p-3 flex justify-between items-center">
+                    <h3 class="text-white font-bold">GARAGE</h3>
+                    <i data-lucide="thermometer" class="text-yellow-200 w-5 h-5"></i>
+                </div>
+                <div class="p-6 text-center">
+                    <div class="text-5xl font-bold text-gray-800" id="val3">--</div>
+                    <div class="text-gray-400 mt-2 text-sm">Grados Celsius (°C)</div>
+                </div>
+            </div>
+
+            <div class="sensor-card bg-white rounded-xl overflow-hidden shadow border border-emerald-200">
+                <div class="bg-emerald-600 p-3 flex justify-between items-center">
+                    <h3 class="text-white font-bold">COCINA</h3>
+                    <i data-lucide="thermometer" class="text-emerald-200 w-5 h-5"></i>
+                </div>
+                <div class="p-6 text-center">
+                    <div class="text-5xl font-bold text-gray-800" id="val4">--</div>
+                    <div class="text-gray-400 mt-2 text-sm">Grados Celsius (°C)</div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="mt-12 flex justify-center">
+            <button id="connectBtn" onclick="toggleConnection()" class="bg-purple-800 hover:bg-purple-700 text-white font-bold py-4 px-10 rounded-full shadow-xl flex items-center gap-3 transition-transform hover:scale-105 active:scale-95">
+                <i data-lucide="bluetooth" class="w-6 h-6"></i>
+                <span>CONECTAR DISPOSITIVO</span>
+            </button>
+        </div>
+
+    </main>
+
+    <footer class="bg-gray-900 text-gray-500 py-6 text-center text-xs border-t-4 border-emerald-400">
+        <p>© 2025 Instituto Superior Tecnológico Vida Nueva</p>
+    </footer>
+
+    <script>
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // --- 1. RELOJ AUTOMÁTICO ---
+        function updateClock() {
+            const now = new Date();
+            // Fecha
+            const optionsDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('dateDisplay').textContent = now.toLocaleDateString('es-EC', optionsDate);
+            // Hora
+            document.getElementById('timeDisplay').textContent = now.toLocaleTimeString('es-EC');
+        }
+        setInterval(updateClock, 1000);
+        updateClock(); // Ejecutar al inicio
+
+        // --- 2. LÓGICA BLUETOOTH (Web Bluetooth API) ---
+        
+        // UUIDs (Deben coincidir con el ESP32)
+        const serviceUuid = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const characteristicUuid = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+        let bluetoothDevice;
+        let bleCharacteristic;
+
+        // Referencias UI
+        const connectBtn = document.getElementById('connectBtn');
+        const statusText = document.getElementById('statusText');
+        const pingDot = document.getElementById('pingDot');
+        const staticDot = document.getElementById('staticDot');
+        const val1 = document.getElementById('val1');
+        const val2 = document.getElementById('val2');
+        const val3 = document.getElementById('val3');
+        const val4 = document.getElementById('val4');
+        const avgTempDisplay = document.getElementById('avgTempDisplay');
+        const avgProgressBar = document.getElementById('avgProgressBar');
+
+        async function toggleConnection() {
+            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                disconnect();
+            } else {
+                connect();
+            }
+        }
+
+        async function connect() {
+            try {
+                // UI Cargando
+                connectBtn.innerHTML = '<span class="animate-spin">⌛</span> BUSCANDO...';
+                
+                // 1. Escanear
+                console.log('Buscando dispositivo...');
+                bluetoothDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'TUVN_Termometros' }], // Mismo nombre que en el Arduino
+                    optionalServices: [serviceUuid]
+                });
+
+                bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+                // 2. Conectar
+                const server = await bluetoothDevice.gatt.connect();
+                const service = await server.getPrimaryService(serviceUuid);
+                bleCharacteristic = await service.getCharacteristic(characteristicUuid);
+
+                // 3. Activar Notificaciones (Para recibir datos automáticamente)
+                await bleCharacteristic.startNotifications();
+                bleCharacteristic.addEventListener('characteristicvaluechanged', handleData);
+
+                console.log('¡Conectado!');
+                updateUIConnected();
+
+            } catch (error) {
+                console.log('Error de conexión:', error);
+                updateUIDisconnected();
+            }
+        }
+
+        function disconnect() {
+            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                bluetoothDevice.gatt.disconnect();
+            }
+        }
+
+        function onDisconnected() {
+            console.log('Desconectado.');
+            updateUIDisconnected();
+        }
+
+        // --- 3. PROCESAMIENTO DE DATOS ---
+        function handleData(event) {
+            // Recibimos los bytes del ESP32
+            const value = event.target.value;
+            const decoder = new TextDecoder('utf-8');
+            const jsonString = decoder.decode(value);
+
+            console.log("Dato recibido:", jsonString); // Debug en consola
+
+            try {
+                // Convertir texto JSON a Objeto JavaScript
+                // Ejemplo recibido: {"s1":22.5,"s2":24.1,"s3":23.0,"s4":22.8}
+                const data = JSON.parse(jsonString);
+
+                let sum = 0;
+                let count = 0;
+
+                // Actualizar la pantalla si el dato existe
+                if(data.s1 !== undefined) { 
+                    const temp = parseFloat(data.s1.toFixed(1));
+                    val1.innerText = temp;
+                    sum += temp; count++;
+                }
+                if(data.s2 !== undefined) { 
+                    const temp = parseFloat(data.s2.toFixed(1));
+                    val2.innerText = temp;
+                    sum += temp; count++;
+                }
+                if(data.s3 !== undefined) { 
+                    const temp = parseFloat(data.s3.toFixed(1));
+                    val3.innerText = temp;
+                    sum += temp; count++;
+                }
+                if(data.s4 !== undefined) { 
+                    const temp = parseFloat(data.s4.toFixed(1));
+                    val4.innerText = temp;
+                    sum += temp; count++;
+                }
+
+                // Calcular y mostrar temperatura promedio
+                if (count > 0) {
+                    const avgTemp = sum / count;
+                    avgTempDisplay.innerText = avgTemp.toFixed(1);
+                    updateAvgProgressBar(avgTemp);
+                } else {
+                    avgTempDisplay.innerText = "--";
+                    updateAvgProgressBar(0);
+                }
+
+                // Efecto visual de "latido" al recibir datos
+                pingDot.classList.remove('hidden');
+                setTimeout(() => {
+                    pingDot.classList.add('hidden');
+                }, 500);
+
+            } catch (e) {
+                console.error("Error al leer JSON:", e);
+            }
+        }
+
+        // Función para actualizar el indicador gráfico de temperatura promedio
+        function updateAvgProgressBar(temperature) {
+            // Definir un rango de temperaturas para el gráfico (ej. 15°C a 35°C)
+            const minTemp = 15;
+            const maxTemp = 35;
+            let percentage;
+
+            if (temperature <= minTemp) {
+                percentage = 0;
+            } else if (temperature >= maxTemp) {
+                percentage = 100;
+            } else {
+                // Mapear la temperatura al rango 0-100%
+                percentage = ((temperature - minTemp) / (maxTemp - minTemp)) * 100;
+            }
+
+            avgProgressBar.style.width = `${percentage}%`;
+
+            // Opcional: Cambiar color de la barra según la temperatura
+            avgProgressBar.classList.remove('bg-red-500', 'bg-yellow-500', 'bg-emerald-500');
+            if (temperature > 28) {
+                avgProgressBar.classList.add('bg-red-500'); // Caliente
+            } else if (temperature > 22) {
+                avgProgressBar.classList.add('bg-yellow-500'); // Cálido
+            } else {
+                avgProgressBar.classList.add('bg-emerald-500'); // Normal
+            }
+        }
+
+        // --- FUNCIONES UI ---
+        function updateUIConnected() {
+            connectBtn.innerHTML = 'DESCONECTAR SISTEMA';
+            // Cambiar a color de desconexión (Rojo)
+            connectBtn.classList.remove('bg-purple-800', 'hover:bg-purple-700', 'bg-red-700', 'hover:bg-red-600');
+            connectBtn.classList.add('bg-red-700', 'hover:bg-red-600');
+            
+            statusText.innerText = "CONECTADO";
+            // Cambiar a color de conectado (Esmeralda)
+            statusText.classList.replace('text-yellow-200', 'text-emerald-400');
+            staticDot.classList.replace('bg-yellow-500', 'bg-emerald-500');
+        }
+
+        function updateUIDisconnected() {
+            connectBtn.innerHTML = '<i data-lucide="bluetooth" class="w-6 h-6"></i> CONECTAR DISPOSITIVO';
+            lucide.createIcons(); // Recargar icono
+            // Cambiar a color de conexión (Púrpura)
+            connectBtn.classList.add('bg-purple-800', 'hover:bg-purple-700');
+            connectBtn.classList.remove('bg-red-700', 'hover:bg-red-600');
+
+            statusText.innerText = "DESCONECTADO";
+            // Cambiar a color de desconectado (Amarillo)
+            statusText.classList.replace('text-emerald-400', 'text-yellow-200');
+            staticDot.classList.replace('bg-emerald-500', 'bg-yellow-500');
+            pingDot.classList.add('hidden');
+
+            // Resetear valores a "--"
+            val1.innerText = "--";
+            val2.innerText = "--";
+            val3.innerText = "--";
+            val4.innerText = "--";
+            avgTempDisplay.innerText = "--";
+            updateAvgProgressBar(0); // Resetear barra de progreso
+        }
+    </script>
+</body>
+</html>
